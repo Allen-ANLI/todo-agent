@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 小明智能体任务 API
-  version: 1.0.0
+  version: 1.2.0
 servers:
   - url: http://127.0.0.1:3000
 paths:
@@ -19,7 +19,7 @@ paths:
                 items: { $ref: "#/components/schemas/Task" }
     post:
       operationId: createTask
-      summary: 创建一条未完成任务
+      summary: 创建一条未完成任务，可附带到期日、优先级、工作量或上级任务
       requestBody:
         required: true
         content:
@@ -30,6 +30,13 @@ paths:
               required: [title]
               properties:
                 title: { $ref: "#/components/schemas/Title" }
+                due: { $ref: "#/components/schemas/DueDate" }
+                dueTime: { $ref: "#/components/schemas/DueTime" }
+                priority: { $ref: "#/components/schemas/Priority" }
+                effort: { $ref: "#/components/schemas/Effort" }
+                parentId:
+                  type: string
+                  description: 上级任务 id，须已存在且本身不是子任务；用于创建子任务（最多两级）
       responses:
         "201":
           description: 新建的任务
@@ -45,7 +52,7 @@ paths:
         schema: { type: string }
     patch:
       operationId: updateTask
-      summary: 修改标题或完成状态
+      summary: 修改标题、完成状态、到期日、具体时间、优先级、工作量或同级排序；due/dueTime/priority/effort 传 null 表示清除
       requestBody:
         required: true
         content:
@@ -57,6 +64,26 @@ paths:
               properties:
                 title: { $ref: "#/components/schemas/Title" }
                 done: { type: boolean }
+                due:
+                  oneOf:
+                    - { $ref: "#/components/schemas/DueDate" }
+                    - { type: "null" }
+                dueTime:
+                  oneOf:
+                    - { $ref: "#/components/schemas/DueTime" }
+                    - { type: "null" }
+                priority:
+                  oneOf:
+                    - { $ref: "#/components/schemas/Priority" }
+                    - { type: "null" }
+                effort:
+                  oneOf:
+                    - { $ref: "#/components/schemas/Effort" }
+                    - { type: "null" }
+                position:
+                  type: integer
+                  minimum: 0
+                  description: 同级子任务中的排序位置，由界面拖拽维护
       responses:
         "200":
           description: 更新后的任务
@@ -67,7 +94,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
       operationId: deleteTask
-      summary: 删除一条任务
+      summary: 删除一条任务；父任务会连同其全部子任务一起删除
       responses:
         "204":
           description: 删除成功，响应体为空
@@ -79,6 +106,24 @@ components:
       description: 首尾空白会自动去除，去除后长度应为 1 至 200
       minLength: 1
       maxLength: 200
+    DueDate:
+      type: string
+      description: 到期日，YYYY-MM-DD，须为有效日期
+      pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+    DueTime:
+      type: string
+      description: 可选的具体截止时间，HH:mm，须与到期日搭配
+      pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+    Priority:
+      type: string
+      description: 优先级，对应高/中/低
+      enum: [high, medium, low]
+    Effort:
+      type: number
+      description: 预计工作量（小时），0.5 至 12，半小时步进
+      minimum: 0.5
+      maximum: 12
+      multipleOf: 0.5
     Task:
       type: object
       required: [id, title, done]
@@ -86,6 +131,17 @@ components:
         id: { type: string, format: uuid }
         title: { $ref: "#/components/schemas/Title" }
         done: { type: boolean }
+        due: { $ref: "#/components/schemas/DueDate" }
+        dueTime: { $ref: "#/components/schemas/DueTime" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        effort: { $ref: "#/components/schemas/Effort" }
+        parentId:
+          type: string
+          description: 上级任务 id；存在时表示这是一条子任务
+        position:
+          type: integer
+          minimum: 0
+          description: 同级子任务中的排序位置
     Error:
       type: object
       required: [error]
